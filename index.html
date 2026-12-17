@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UFC matchup predictor</title>
+<meta name="claude:search" content="An unofficial UFC fight predictor. Choose fighters from ranked contenders, all-time title challengers, or an advanced search of everyone who has fought in the UFC. See win probability, how the fight may end, the reasons, and a side-by-side stats comparison with common opponents. Also has ratings and a backtest. Red and blue corner colour fields meet across an octagon.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121214);--ink:light-dark(#131316,#f3f2f0);--dim:light-dark(#5b5b63,#a9a8ae);--rule:light-dark(#dcdbd8,#34343a);--mat:light-dark(#efeeeb,#1c1c20);--red:#c4122b;--blue:#1539a6;--rt:light-dark(#b80f27,#ff7383);--bt:light-dark(#1539a6,#8fa9ff);--rb:light-dark(#c4122b,#e0354c);--bb:light-dark(#1539a6,#4a6ee8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.6vw,48px);font-weight:800}h2{font-size:clamp(30px,4vw,42px);font-weight:800}h3{font-size:24px;font-weight:700}
+p{margin:0;max-width:68ch}
+.band{padding:clamp(32px,5vw,64px) max(4vw,16px)}.in{max-width:1200px;margin:auto}
+.mat{background:var(--mat)}.dim{color:var(--dim)}.sm{font-size:14px}
+:focus-visible{outline:3px solid #f5c400;outline-offset:2px}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:4px}
+button{cursor:pointer}
+header{background:#131316;color:#fff;padding:18px max(4vw,16px)}
+header .in{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center;justify-content:space-between}
+nav{display:flex;gap:20px}nav a{color:#fff;text-decoration:none;min-height:44px;display:flex;align-items:center;font-weight:500}nav a:hover{text-decoration:underline}
+/* stage */
+#stage{--p:50%;position:relative;color:#fff;background:linear-gradient(90deg,var(--red) var(--p),var(--blue) var(--p));padding:20px max(4vw,16px) 24px;isolation:isolate}
+@property --p{syntax:'<percentage>';inherits:true;initial-value:50%}
+@media(prefers-reduced-motion:no-preference){#stage{transition:--p .6s cubic-bezier(.2,.8,.2,1)}}
+#cage{position:absolute;inset:auto 0 0;width:100%;height:78%;z-index:-1}
+.odds{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;padding:8px 0 clamp(24px,4vw,52px)}#swap{background:#131316;color:#fff;border:0;width:50px;height:50px;display:grid;place-items:center}
+.odds>div:last-child{text-align:right}
+.odds .big{font-size:clamp(68px,13vw,150px);font-weight:800;line-height:.86;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.chg{background:#fff;color:#131316;border:0;padding:0 16px;font-weight:600;margin:0 0 14px}.odds .nm{font:700 clamp(24px,3.6vw,42px)/1.02 "Barlow Condensed","Arial Narrow",sans-serif;margin-bottom:10px}
+.odds .mt{margin-top:10px;font-weight:500}
+.opts{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between;position:relative}
+.seg{display:flex;background:#131316;border-radius:4px;padding:3px}.seg button{background:none;border:0;color:#fff;padding:0 14px;min-height:44px;font-weight:500}.seg [aria-pressed=true]{background:#fff;color:#131316}
+#verdict{background:#131316;color:#fff;padding:20px max(4vw,16px)}#verdict .big{font-size:clamp(24px,3.2vw,34px);font-weight:700}#warn{color:#ffd9a8;margin-top:6px}#warn:empty{display:none}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:3px;margin-top:14px;max-width:none}.chips button{flex:none;background:none;border:1px solid #6b6b73;color:#fff;padding:0 14px;font-size:15px}.chips button:hover{background:#fff;color:#131316}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,64px)}
+.two h2{margin-bottom:8px}.two p.dim{margin-bottom:18px}
+.bar{display:grid;grid-template-columns:120px 1fr 48px;gap:12px;align-items:center;min-height:38px}.bar b{text-align:right;font-variant-numeric:tabular-nums}
+.bar i{display:block;height:22px;min-width:2px}.r i,.r.fill{background:var(--rb)}.b i,.b.fill{background:var(--bb)}
+.who{font-weight:600;margin:14px 0 2px}.who:first-child{margin-top:0}.rt{color:var(--rt)}.bt{color:var(--bt)}
+.why{padding:12px 0;border-top:1px solid var(--rule)}.why div:first-child{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+.axis{display:grid;grid-template-columns:1fr 1fr;height:16px;margin:6px 0;background:linear-gradient(90deg,transparent calc(50% - 1px),var(--ink) 0 calc(50% + 1px),transparent 0)}
+.axis i{height:16px}.axis .r{justify-self:end;background:var(--rb)}.axis .b{grid-column:2;background:var(--bb)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:10px 8px;border-bottom:1px solid var(--rule);text-align:left}th{font-weight:600;font-size:14px}
+.res{display:grid;grid-template-columns:34px 1fr auto;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule);align-items:center}.res b{display:grid;place-items:center;height:28px;border-radius:3px;background:var(--rule);font-size:14px}.res b.W{background:var(--ink);color:var(--bg)}
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:end;margin-bottom:18px}
+select{background:var(--bg);border:1px solid var(--dim);padding:0 12px;font-size:16px}
+#rank td:first-child{font:700 22px "Barlow Condensed",sans-serif;width:40px}#rank td:nth-child(n+3):not(:last-child),#rank th:nth-child(n+3):not(:last-child){text-align:right}#rank td:last-child{text-align:right;white-space:nowrap}
+.go{border:0;color:#fff;padding:0 12px;font-size:14px;font-weight:600}.go.r{background:var(--red)}.go.b{background:var(--blue);margin-left:6px}
+.cal{display:grid;grid-template-columns:92px 1fr 118px;gap:12px;align-items:center;min-height:44px}.cal>div{position:relative;height:24px;background:var(--rule)}.cal i{display:block;height:100%;background:var(--ink)}.cal s{position:absolute;top:-5px;bottom:-5px;width:4px;background:var(--rb);outline:2px solid var(--bg)}
+.huge{font-size:clamp(84px,13vw,150px);font-weight:800;line-height:.9}
+dl{margin:18px 0 0}dl div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--rule)}dd{margin:0;font-weight:600}
+footer{background:#131316;color:#fff;padding:32px max(4vw,16px);font-size:15px}footer a{color:#fff}footer p+p{margin-top:8px}
+#load{padding:10px max(4vw,16px);background:#131316;color:#fff}[hidden]{display:none!important}
+#tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule);padding:0 max(4vw,16px)}#tabs .in{display:flex;gap:26px;overflow-x:auto;scrollbar-width:none}
+#tabs button{flex:none;background:none;border:0;border-bottom:4px solid transparent;border-top:4px solid transparent;border-radius:0;padding:0;min-height:56px;font-weight:600;font-size:17px;color:var(--dim)}#tabs [aria-selected=true]{color:var(--ink);border-bottom-color:var(--rb)}#tabs button:focus-visible{outline-offset:-4px}
+[role=tabpanel]{min-height:70vh}section[role=tabpanel]{padding-top:28px}#p-main,#p-adv{min-height:0}
+.row{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.cor{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.cor button{border:2px solid var(--rule);background:var(--bg);padding:6px 16px;font-weight:600;text-align:left}.cor [data-c=a][aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}.cor [data-c=b][aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.pill{display:flex;flex-wrap:wrap;gap:8px}.pill button{background:none;border:1px solid var(--dim);padding:0 14px;font-weight:500}.pill [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sub{display:flex;gap:8px;margin:28px 0 20px;border-bottom:1px solid var(--rule)}.sub button{background:none;border:0;border-bottom:4px solid transparent;border-radius:0;padding:0 14px 0 0;font-weight:600;color:var(--dim)}.sub [aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin:14px 0 40px}
+.card{display:grid;grid-template-columns:44px 1fr;gap:2px 10px;align-items:center;text-align:left;background:var(--mat);border:0;padding:14px;min-height:76px}.card:hover{background:var(--rule)}.card .n{font:800 30px/1 "Barlow Condensed",sans-serif;text-align:center}.card b{font-size:18px;line-height:1.2}.card small{display:block;font-size:14px;color:var(--dim);line-height:1.35}
+.card.nn{grid-template-columns:1fr}.card.champ{background:var(--ink);color:var(--bg)}.card.champ small{color:inherit}
+.card.A{background:var(--red);color:#fff}.card.B{background:var(--blue);color:#fff}.card.A small,.card.B small{color:#fff}
+.len{display:grid;grid-template-columns:80px 1fr;gap:12px;align-items:center;margin-top:10px;color:var(--dim)}.len.on{color:var(--ink)}.spl{display:flex;height:44px}.spl i{font-style:normal;font-weight:700;color:#fff;display:flex;align-items:center;padding:0 10px;overflow:hidden}.spl .ra{background:var(--red)}.spl .bl{background:var(--blue);justify-content:flex-end}.len:not(.on) .spl{opacity:.6}
+.ml{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}.ml label{font-weight:600}.ml input{width:100%;background:var(--bg);border:1px solid var(--dim);padding:0 12px;font-size:18px;margin-top:4px}.bar.k i{background:var(--ink)}.bar>i{justify-self:start}#vr td{overflow-wrap:anywhere}#wc{font-size:24px;font-weight:700;align-self:center;order:0}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px 16px;align-items:end}.form label{display:block;font-weight:600;font-size:14px}.form input,.form select{width:100%;margin-top:4px;background:var(--bg);border:1px solid var(--dim);padding:0 12px;font-size:16px}.form .wide{grid-column:span 2}
+.plain{background:var(--ink);color:var(--bg);border:0;padding:0 18px;font-weight:600}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:20px;border-bottom:3px solid var(--ink);padding-bottom:12px;margin:22px 0 0;position:sticky;top:56px;background:var(--bg);z-index:3;padding-top:10px}.sides h3:last-child{text-align:right}
+.grp{margin:34px 0 4px}.cmp{display:grid;grid-template-columns:84px 1fr 220px 1fr 84px;gap:12px;align-items:center;min-height:46px;border-bottom:1px solid var(--rule)}.cmp span{text-align:center;line-height:1.25}.cmp span small{display:block;font-size:13px;color:var(--dim)}.cmp b{font-weight:500;font-size:18px;font-variant-numeric:tabular-nums}.cmp b:last-child{text-align:right}.cmp b.w{font-weight:700}
+.cmp div{height:18px;display:flex}.cmp div:nth-child(2){justify-content:flex-end}.cmp i{height:100%;opacity:.42}.cmp i.w{opacity:1}.cmp .ra{background:var(--rb)}.cmp .bl{background:var(--bb)}
+.cmp.t{grid-template-columns:1fr 220px 1fr}
+.stk{display:flex;height:40px;margin:6px 0 4px;gap:2px}.stk i{font-style:normal;font-weight:600;color:#fff;display:grid;place-items:center;overflow:hidden;font-size:14px}.stk.ra i{background-color:var(--red)}.stk.bl i{background-color:var(--blue)}.stk i+i{background-image:linear-gradient(#0004,#0004)!important}.stk i+i+i{background-image:linear-gradient(#0008,#0008)!important}
+@media(max-width:720px){.cmp{grid-template-columns:1fr 1fr;gap:4px 8px;padding:10px 0}.cmp span{grid-column:1/3;grid-row:1}.cmp b:first-child{grid-row:2}.cmp b:last-child{grid-row:2;grid-column:2}.cmp div{grid-row:3}.cmp.t{grid-template-columns:1fr 1fr}.form{grid-template-columns:1fr 1fr}.card{min-height:68px;padding:10px 12px}.cards{grid-template-columns:minmax(0,1fr)}#tabs .in{gap:20px}.two{grid-template-columns:minmax(0,1fr)}nav{gap:18px;font-size:15px}.bar{grid-template-columns:92px 1fr 44px}#rank .x{display:none}.go{padding:0 10px}th,td{padding:9px 5px}.cal{grid-template-columns:76px 1fr 96px}}
+</style></head><body>
+<header><div class="in"><h1>UFC matchup predictor</h1></div></header>
+<div id="load" role="status">Loading fighter stats</div>
+<main>
+<section id="stage" aria-label="Matchup">
+<svg id="cage" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true"></svg>
+<div class="in">
+<div class="odds"><div><button class="chg" data-c="a">Change red corner</button><div class="nm" id="na"></div><div class="big" id="pa">–</div><div class="mt" id="ma"></div></div><button id="swap" aria-label="Swap corners"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg></button><div><button class="chg" data-c="b">Change blue corner</button><div class="nm" id="nb"></div><div class="big" id="pb">–</div><div class="mt" id="mb"></div></div></div>
+<div class="opts"><p id="wc" class="big"></p><div class="seg" id="rounds" role="group" aria-label="Scheduled rounds"><button data-v="0">3 rounds</button><button data-v="1">5 rounds</button></div><div class="seg" id="when" role="group" aria-label="When they fight"><button data-v="0">Fight today</button><button data-v="1">At last-fight form</button></div></div>
+</div></section>
+<section id="verdict"><div class="in"><p class="big" id="vt" aria-live="polite"></p><p id="warn"></p></div></section>
+<div id="tabs"><div class="in" role="tablist" aria-label="Sections"><button role="tab" id="t-pick" data-t="pick" aria-controls="v-pick">Choose fighters</button><button role="tab" id="t-pred" data-t="pred" aria-controls="v-pred">Prediction</button><button role="tab" id="t-comp" data-t="comp" aria-controls="v-comp">Stats comparison</button><button role="tab" id="t-rate" data-t="rate" aria-controls="v-rate">Ratings</button><button role="tab" id="t-accu" data-t="accu" aria-controls="v-accu">Accuracy</button></div></div>
+<section class="band" id="v-pick" role="tabpanel" aria-labelledby="t-pick"><div class="in">
+<div class="row"><div class="cor" id="cor"><span>Choosing for</span><button data-c="a"></button><button data-c="b"></button></div><button class="plain" id="seep">See the prediction</button></div>
+<p id="who" style="margin-top:12px;font-weight:500"></p><p id="note" role="status" class="dim" style="margin-top:8px"></p>
+<div class="sub" role="tablist" aria-label="Fighter lists"><button role="tab" data-s="main" id="s-main" aria-controls="p-main">Contenders and title fighters</button><button role="tab" data-s="adv" id="s-adv" aria-controls="p-adv">Advanced search</button></div>
+<div id="p-main" role="tabpanel" aria-labelledby="s-main"><div class="pill" id="divs" role="group" aria-label="Division"></div>
+<h2 style="margin-top:30px">Current contenders</h2><p class="dim" id="curt"></p><div id="cur"></div>
+<h2>All-time title fighters</h2><p class="dim">Retired or currently unranked fighters who fought for a UFC belt, including interim belts and early tournament finals.</p><div id="all"></div></div>
+<div id="p-adv" role="tabpanel" aria-labelledby="s-adv"><p class="dim" style="margin-bottom:16px">Every fighter with a UFC bout on record, from UFC 1 to today.</p><form class="form" id="form">
+<div class="wide"><label for="f-q">Name</label><input id="f-q" type="search" autocomplete="off" spellcheck="false" placeholder="Any part of a name"></div>
+<div><label for="f-div">Division fought in</label><select id="f-div"></select></div>
+<div><label for="f-act">Status</label><select id="f-act"><option value="">Anyone</option><option value="1">Fought in the last 18 months</option><option value="0">Not active in 18 months</option></select></div>
+<div><label for="f-era">Fought during</label><select id="f-era"><option value="">Any era</option><option value="1993-2000">1993 to 2000</option><option value="2001-2010">2001 to 2010</option><option value="2011-2020">2011 to 2020</option><option value="2021-2100">2021 to now</option></select></div>
+<div><label for="f-st">Stance</label><select id="f-st"><option value="">Any stance</option><option>Orthodox</option><option>Southpaw</option><option>Switch</option></select></div>
+<div><label for="f-min">Minimum UFC fights</label><select id="f-min"><option value="1">1</option><option>3</option><option>5</option><option>10</option><option>15</option><option>20</option></select></div>
+<div><label for="f-win">Best at winning by</label><select id="f-win"><option value="">Any method</option><option value="0">KO or TKO</option><option value="1">Submission</option><option value="2">Decision</option></select></div>
+<div><label for="f-ttl">Title fights</label><select id="f-ttl"><option value="">Any</option><option value="1">Fought for a belt</option><option value="2">Won a title fight</option></select></div>
+<div><label for="f-sort">Sort by</label><select id="f-sort"><option value="elo">Rating</option><option value="name">Name</option><option value="wins">Most UFC wins</option><option value="fights">Most UFC fights</option><option value="recent">Most recent fight</option></select></div>
+<div><button type="reset" class="plain">Clear filters</button></div></form>
+<p id="cnt" role="status" style="margin-top:22px;font-weight:600"></p><div class="cards" id="res"></div><button class="plain" id="more">Show more</button></div>
+</div></section>
+<section class="band" id="v-pred" role="tabpanel" aria-labelledby="t-pred" hidden><div class="in"><div class="two">
+<div><h2>How it ends</h2><p class="dim">Chance of each result. All six add up to 100%.</p><div id="meth"></div></div>
+<div><h2>What drives the pick</h2><p class="dim">Longer bars push the prediction harder toward that corner.</p><div id="why"></div></div>
+</div><div class="two" style="margin-top:48px"><div><h2>3 rounds or 5</h2><p class="dim">Conditioning is measured from how each fighter's output and control change after round 2.</p><div id="len"></div></div>
+<div><h2>Check it against Vegas</h2><p class="dim">Enter today's moneylines for this fight.</p><div class="ml"><div><label for="v-a" id="lva"></label><input id="v-a" autocomplete="off" maxlength="7" placeholder="-150"></div><div><label for="v-b" id="lvb"></label><input id="v-b" autocomplete="off" maxlength="7" placeholder="+130"></div></div><p id="vo" role="status" style="margin-top:14px"></p></div></div>
+<h3 style="margin-top:44px">More matchups</h3><div class="pill" id="chips" style="margin-top:12px"></div></div></section>
+<section class="band" id="v-comp" role="tabpanel" aria-labelledby="t-comp" hidden><div class="in"><h2>Stats comparison</h2><p class="dim">Actual UFC career averages. The solid bar has the better number.</p><div id="cmp"></div></div></section>
+<section class="band" id="v-rate" role="tabpanel" aria-labelledby="t-rate" hidden><div class="in"><div class="head"><div><h2>Ratings by division</h2><p class="dim">Built from results and quality of opposition, not the official UFC rankings. Fighters active in the last 18 months.</p></div><div><label for="div" class="sm" style="display:block;font-weight:600">Division</label><select id="div"></select></div></div><table id="rank"></table></div></section>
+<section class="band" id="v-accu" role="tabpanel" aria-labelledby="t-accu" hidden><div class="in two">
+<div><h2>How often it's right</h2><div class="big huge" id="acc" style="margin-top:18px"></div><p id="acct"></p><dl id="base"></dl></div>
+<div><h2>Can you trust the percentage?</h2><p class="dim">Bars show how often the favourite actually won. The red mark is what the model predicted.</p><div id="cal"></div><p class="sm dim" style="margin-top:16px">Those fights were held back: each year was predicted by a model trained only on earlier years, using only stats known before each fight.</p></div>
+</div><div class="in" style="margin-top:56px"><h2>Compared with Vegas</h2><p id="vt1" style="margin:8px 0 18px"></p><div class="two"><div><h3>Who picks more winners</h3><div id="vb" style="margin-top:12px"></div><dl id="vd"></dl></div><div><h3>Recent 5-round fights</h3><p class="dim sm">Each side's favourite and win chance. Bold means they got it right.</p><table id="vr" style="margin-top:8px"></table></div></div></div></section>
+</main>
+<footer><div class="in"><p>The model can't see injuries, short notice, weight cuts, camp changes or fights outside the UFC, and it does not load live odds. Treat it as fun, not betting advice.</p><p id="src"></p><p>Unofficial fan project, not affiliated with or endorsed by the UFC.</p></div></footer>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),pc=x=>Math.round(x*100)+'%';
+const fold=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ł/g,'l').toLowerCase(),DAY=864e5,YR=365.25*DAY;
+// cage: perspective octagon floor, fence behind
+{const cx=500,cy=285,X=470,Y=96,pt=[...Array(8)].map((_,i)=>{const t=Math.PI/8+i*Math.PI/4;return[cx+X*Math.cos(t),cy+Y*Math.sin(t)]}),P=a=>a.map(p=>p.map(v=>v.toFixed(1)).join()).join(' '),
+sc=k=>pt.map(([x,y])=>[cx+(x-cx)*k,cy+(y-cy)*k]),H=120,back=[3,4,5,6,7,0].map(i=>pt[i]);let s='<defs><pattern id="m" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M0 0L14 14M14 0L0 14" stroke="#fff" stroke-opacity=".2"/></pattern></defs>';
+s+=`<polygon points="${P(sc(1.05).map(([x,y])=>[x,y+16]))}" fill="#000" opacity=".28"/>`;
+for(let i=0;i<5;i++){const a=back[i],b=back[i+1];s+=`<polygon points="${P([a,b,[b[0],b[1]-H],[a[0],a[1]-H]])}" fill="url(#m)"/><line x1="${a[0]}" y1="${a[1]-H}" x2="${b[0]}" y2="${b[1]-H}" stroke="#111" stroke-opacity=".7" stroke-width="9" stroke-linecap="round"/>`}
+s+=`<polygon points="${P(pt)}" fill="#fff" fill-opacity=".17"/><polygon points="${P(sc(.8))}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/><ellipse cx="${cx}" cy="${cy}" rx="110" ry="23" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3"/>`;
+for(const p of back.slice(2,4))s+=`<line x1="${p[0]}" y1="${p[1]}" x2="${p[0]}" y2="${p[1]-H-5}" stroke="#111" stroke-opacity=".7" stroke-width="11" stroke-linecap="round"/>`;
+$('cage').innerHTML=s}
+let F=[],M,by={},S={a:null,b:null,five:1,old:0},U={t:'pick',c:'a',s:'main',d:'',n:60,f:{},v:['',''],vk:''};
+const now=()=>new Date(),D=s=>new Date(s+'T12:00');
+function feats(f,old,t=now()){const x={...(old&&f.g||f.f)},w=old?+D(f.last)+90*DAY:+t;x.age=f.dob?(w-D(f.dob))/YR:null;x.off=Math.min(3,Math.max(0,(w-D(f.last))/YR));return x}
+// mirrors diff() and mfe() in model/build.py
+function diff(a,b){const g=f=>f(a)-f(b),has=k=>a[k]!=null&&b[k]!=null,cl=v=>Math.max(-8,Math.min(8,v)),k=(n,m=1)=>g(x=>x[n])*m;
+return[k('elo',.01),k('slpm'),k('acc',10),k('sapm'),k('def_',10),a.td15*(1-b.tddef)-b.td15*(1-a.tddef),k('tddef',10),k('kd15'),k('kda15'),k('sub15'),k('ctrl',10),k('ctrla',10),k('wr',10),g(x=>Math.log1p(x.n)),g(x=>+(x.n===0)),k('strk'),g(x=>Math.min(x.kl,5)),has('age')?k('age',.2):0,has('age')?g(x=>Math.max(0,x.age-34))/5:0,has('r')?cl(a.r-b.r):0,has('h')?cl(a.h-b.h):0,g(x=>Math.max(0,x.off-.75)),g(x=>+(x.st==='Southpaw')),k('mk')]}
+const sig=z=>1/(1+Math.exp(-z)),win=(a,b)=>sig(diff(a,b).reduce((s,v,i)=>s+v*M.b[i],0));
+function how(w,l,i,fem,five){const v=[1,w.kd15,l.kda15,w.kw,l.kol,w.sub15,w.sw,l.sbl,w.td15*(1-l.tddef),w.slpm-3.3,w.ctrl*5,i/8,+(i===8),+fem,+five],e=[0,1,2].map(c=>Math.exp(v.reduce((s,x,j)=>s+x*M.V[j][c],0))),t=e[0]+e[1]+e[2];return e.map(x=>x/t)}
+// mirrors model/rounds.py: play the fight out round by round
+const dot=(b,v)=>b.reduce((t,x,i)=>t+x*v[i],0),lo=p=>Math.log(p/(1-p));
+const cond=(a,b)=>Math.max(-3,Math.min(3,((a.card-b.card)/M.csd[0]+(a.pace-b.pace)/M.csd[1])/2));
+const finl=(a,b,i,fem)=>{const f=1-(how(a,b,i,fem,0)[2]+how(b,a,i,fem,0)[2])/2;return Math.log(f/(1-f))};
+function sim(z,c,m,n){let s={0:1},w=0;for(let t=0;t<n;t++){const h=sig(dot(M.rm.hazard,[1,t,m])),g=sig(dot(M.rm.finisher,[z,c,c*t])),q=sig(dot(M.rm.win,[z,c,c*t])),o={};for(const d in s){const v=s[d];w+=v*h*g;o[+d+1]=(o[+d+1]||0)+v*(1-h)*q;o[d-1]=(o[d-1]||0)+v*(1-h)*(1-q)}s=o}for(const d in s)if(+d>0)w+=s[d];return w}
+const shift=(z,c,m)=>lo(sim(z,c,m,5))-lo(sim(z,c,m,3))-lo(sim(z,0,m,5))+lo(sim(z,0,m,3));
+const shares=(a,b)=>a.fem===b.fem&&a.ds.some(d=>b.ds.includes(d)),cls=(a,b)=>{const c=[[a.div,b],[b.div,a]].filter(([d,o])=>d&&o.ds.includes(d)).map(x=>x[0]),k=c.length?c:a.ds.filter(d=>b.ds.includes(d));return k.sort((x,y)=>M.divs.indexOf(y)-M.divs.indexOf(x))[0]};
+const ml=p=>p>=.5?'-'+Math.round(100*p/(1-p)):'+'+Math.round(100*(1-p)/p);
+const GR=[['Record and quality of wins',[0,12,13,14,15]],['Striking',[1,2,3,4,7,8,16]],['Wrestling and submissions',[5,6,9,10,11]],['Age and layoff',[17,18,21]],['Size and stance',[19,20,22]],['How bookmakers have priced them',[23]]];
+const dv=f=>(f.fem?"Women's ":'')+(f.div||'Open weight'),rec=f=>f.rec[0]+'-'+f.rec[1]+(f.rec[2]?'-'+f.rec[2]:''),last=f=>f.name.split(' ').slice(1).join(' ')||f.name,act=(f,d=548)=>now()-D(f.last)<d*DAY;
+const ft=h=>h?Math.floor(h/12)+"' "+Math.round(h%12)+'"':'–',dt=s=>D(s).toLocaleDateString('en-US',{month:'short',year:'numeric'});
+function draw(){const{a,b}=S;if(!a||!b)return;const x=feats(a,S.old),y=feats(b,S.old),z=lo(win(x,y)),dc=cls(a,b),i=M.divs.indexOf(dc),di=i<0?5:i,cc=cond(x,y),sh=shift(z,cc,finl(x,y,di,a.fem)),p3=sig(z),p5=sig(z+sh),p=S.five?p5:p3,A=how(x,y,di,a.fem,S.five).map(v=>v*p),B=how(y,x,di,a.fem,S.five).map(v=>v*(1-p));
+$('stage').style.setProperty('--p',p*100+'%');$('na').textContent=a.name;$('nb').textContent=b.name;const r=Math.round(p*100);$('pa').textContent=r+'%';$('pb').textContent=100-r+'%';
+$('ma').textContent=`Fair line ${ml(p)}, ${rec(a)} in the UFC`;$('mb').textContent=`Fair line ${ml(1-p)}, ${rec(b)} in the UFC`;$('wc').textContent=(a.fem?"Women's ":'')+dc;
+const W=p>=.5?a:b,Z=p>=.5?A:B,q=Math.max(p,1-p),m=Z.indexOf(Math.max(...Z)),by_=['knockout or TKO','submission','decision'][m];
+$('vt').textContent=q<.53?`Too close to call. ${last(W)} by ${by_} is the narrow lean.`:`${last(W)} ${q<.62?'has a slight edge':q<.75?'is the clear favourite':'is the heavy favourite'}, most likely by ${by_}.`;
+const w=[];for(const f of[a,b]){const n=f.rec[0]+f.rec[1]+f.rec[2];if(n<4)w.push(`${f.name} has only ${n} UFC fight${n===1?'':'s'} on record, so this is a rough guess.`);if(!S.old&&!act(f,900))w.push(`${f.name} last fought in ${dt(f.last)}. Try last-fight form.`)}$('warn').textContent=w.join(' ');
+const mx=Math.max(...A,...B),N=['KO or TKO','Submission','Decision'];$('meth').innerHTML=[[a,A,'r'],[b,B,'b']].map(([f,v,c])=>`<div class="who ${c}t">${esc(f.name)} wins by</div>`+v.map((z,j)=>`<div class="bar ${c}"><span>${N[j]}</span><i style="width:${z/mx*100}%"></i><b>${pc(z)}</b></div>`).join('')).join('')+`<p style="margin-top:16px"><b>${pc(A[2]+B[2])}</b> chance it goes the distance.</p>`;
+const d=diff(x,y),G=GR.map(([n,k])=>[n,k.reduce((s,j)=>s+d[j]*M.b[j],0)]).concat(S.five?[['Conditioning over 5 rounds',sh]]:[]).sort((p,q)=>Math.abs(q[1])-Math.abs(p[1])),gm=Math.max(.6,...G.map(g=>Math.abs(g[1])));
+$('why').innerHTML=G.map(([n,v])=>{const c=v>0?'r':'b';return`<div class="why"><div><span>${n}</span><span class="${Math.abs(v)<.04?'dim':c+'t'}">${Math.abs(v)<.04?'Even':esc(last(v>0?a:b))}</span></div><div class="axis"><i class="${c}" style="width:${Math.abs(v)/gm*100}%"></i></div></div>`}).join('');
+const F_=cc>0?a:b,dp=Math.abs(Math.round(p5*100)-Math.round(p3*100)),nl=[a,b].filter(f=>f.cr[2]<10);
+$('len').innerHTML=[['3 rounds',p3],['5 rounds',p5]].map(([n,v],k)=>`<div class="len${k===S.five?' on':''}"><b>${n}</b><div class="spl" role="img" aria-label="${esc(a.name)} ${pc(v)}, ${esc(b.name)} ${100-Math.round(v*100)}%"><i class="ra" style="width:${v*100}%">${pc(v)}</i><i class="bl" style="width:${100-v*100}%">${100-Math.round(v*100)}%</i></div></div>`).join('')+`<p style="margin-top:12px">${Math.abs(cc)<.25?'Their conditioning looks about even, so the extra rounds change little.':`${esc(last(F_))} has held up better late in fights, worth ${dp?dp+(dp===1?' point':' points'):'less than a point'} over 5 rounds.`}${nl.length?' '+esc(nl.map(last).join(' and '))+(nl.length>1?' have':' has')+' little or no round 3+ time on record, so this is mostly a guess.':''}</p>`;
+vegas(p);compare(a,b,x,y);corners();for(const[k,v]of[['rounds',S.five],['when',S.old]])for(const e of $(k).children)e.setAttribute('aria-pressed',+e.dataset.v===+v)}
+function vegas(p){const{a,b}=S,k=a.id+b.id;$('lva').textContent=a.name;$('lvb').textContent=b.name;if(U.vk!==k){if(U.vk===b.id+a.id)U.v=[U.v[1],U.v[0]];else if(U.vk)U.v=['',''];U.vk=k;$('v-a').value=U.v[0];$('v-b').value=U.v[1]}
+const im=t=>{t=t.trim().replace(/[\u2212\u2013]/g,'-');if(/^even$|^ev$/i.test(t))return .5;if(!/^[+-]?\d{3,5}$/.test(t)||Math.abs(+t)<100)return null;return+t<0?-t/(100-t):100/(+t+100)},u=im(U.v[0]),v=im(U.v[1]),o=$('vo');
+if(u==null||v==null){o.textContent=U.v[0]||U.v[1]?'Enter both lines, such as -150 and +130.':'Type in the current lines to see whether the model is in line with the market.';return}
+const q=u/(u+v),g=Math.round(p*100)-Math.round(q*100),G=Math.abs(g),same=(p>.5)===(q>.5);o.innerHTML=`<b>Vegas gives ${esc(last(a))} ${pc(q)}, the model says ${pc(p)}.</b> ${G<10?'That is in line with the market.':G<20?'That is a noticeable gap.':'That is a big gap, so the market probably knows something the stats do not.'} ${same?'':`They pick different winners. When that has happened, Vegas was right ${pc(1-M.vegas.disModel)} of the time.`}`}
+const tf=f=>{const t=f.tb||[],n=r=>t.filter(x=>x[1]===r).length,d=n('D')+n('NC');return n('W')+'-'+n('L')+(d?'-'+d:'')};
+function compare(a,b,x,y){const A=a.c,B=b.c,ok=c=>c[0]>0,q=(c,i,m=15)=>ok(c)?c[i]/c[0]*m:null,rt=(c,i,j,inv)=>c[j]>0?(inv?1-c[i]/c[j]:c[i]/c[j]):null,n2=v=>v.toFixed(2),n1=v=>v.toFixed(1),n0=v=>Math.round(v).toLocaleString('en-US'),nf=f=>f.rec[0]+f.rec[1]+f.rec[2],wr=f=>f.rec[0]+f.rec[1]?f.rec[0]/(f.rec[0]+f.rec[1]):null,fin=f=>f.rec[0]?(f.by[0]+f.by[1])/f.rec[0]:null;let la=0,lb=0;
+const B_=(n,f,g,cap,s=1)=>{const u=f(A,a,x),v=f(B,b,y),U=u==null?'–':g(u),V=v==null?'–':g(v),k=u!=null&&v!=null&&U!==V?Math.sign(u-v)*s:0,m=Math.max(cap,u||0,v||0);if(s){if(k>0)la++;if(k<0)lb++}const w=z=>Math.max(0,(z||0)/m*100);return`<div class="cmp"><b class="${k>0?'w rt':''}">${U}</b><div><i class="ra ${k>0||!s?'w':''}" style="width:${w(u)}%"></i></div><span>${n}${s<0?'<small>lower is better</small>':''}</span><div><i class="bl ${k<0||!s?'w':''}" style="width:${w(v)}%"></i></div><b class="${k<0?'w bt':''}">${V}</b></div>`},
+T_=(n,u,v)=>`<div class="cmp t"><b>${esc(u)}</b><span>${n}</span><b>${esc(v)}</b></div>`,
+G=[['Striking',[B_('Significant strikes landed per minute',c=>q(c,1,1),n2,8),B_('Significant strikes absorbed per minute',c=>q(c,7,1),n2,8,-1),B_('Striking accuracy',c=>rt(c,1,2),pc,1),B_('Striking defence',c=>rt(c,7,8,1),pc,1),B_('Knockdowns per 15 minutes',c=>q(c,5),n2,1.5),B_('Times knocked down per 15 minutes',c=>q(c,11),n2,1.5,-1)]],
+['Grappling',[B_('Takedowns per 15 minutes',c=>q(c,3),n2,5),B_('Takedown accuracy',c=>rt(c,3,4),pc,1),B_('Takedown defence',c=>rt(c,9,10,1),pc,1),B_('Submission attempts per 15 minutes',c=>q(c,6),n2,2),B_('Time in control',c=>q(c,13,1),pc,1),B_('Time being controlled',c=>q(c,14,1),pc,1,-1)]],
+['Conditioning',[B_('Strikes per minute, rounds 1 and 2',(c,f)=>f.cr[0]?f.cr[1]/f.cr[0]:null,n2,8,0),B_('Strikes per minute, round 3 onward',(c,f)=>f.cr[2]?f.cr[3]/f.cr[2]:null,n2,8,0),B_('Pace kept in later rounds',(c,f)=>f.cr[1]&&f.cr[2]?f.cr[3]/f.cr[2]/(f.cr[1]/f.cr[0]):null,pc,1.5),B_('Later rounds won on stats',(c,f)=>f.cr[6]?f.cr[5]/f.cr[6]:null,pc,1),B_('Championship rounds fought',(c,f)=>f.cr[4],n0,20)]],
+['Record',[T_('UFC record',rec(a),rec(b)),B_('Win rate',(c,f)=>wr(f),pc,1),B_('Wins by finish',(c,f)=>fin(f),pc,1),T_('Title fight record',a.tb?tf(a):'None',b.tb?tf(b):'None'),B_('Model rating',(c,f)=>f.f.elo,n0,2200),B_('UFC fights',(c,f)=>nf(f),n0,30,0),B_('Minutes in the cage',c=>c[0]||null,n0,300,0)]],
+['Physical',[T_('Age',x.age==null?'–':Math.floor(x.age),y.age==null?'–':Math.floor(y.age)),T_('Height',ft(a.f.h),ft(b.f.h)),T_('Reach',a.f.r?a.f.r+'"':'–',b.f.r?b.f.r+'"':'–'),T_('Stance',a.f.st||'–',b.f.st||'–'),T_('Last fight',dt(a.last),dt(b.last))]]];
+const stk=(f,c,v,L)=>{const t=v.reduce((p,q)=>p+q,0);return`<div class="who ${c==='ra'?'rt':'bt'}">${esc(f.name)}</div>`+(t?`<div class="stk ${c}">${v.map((z,i)=>z?`<i style="width:${z/t*100}%" title="${L[i]} ${pc(z/t)}">${z/t>.09?pc(z/t):''}</i>`:'').join('')}</div><p class="sm dim">${v.map((z,i)=>L[i]+' '+pc(z/t)).join(', ')}</p>`:'<p class="dim">None recorded</p>')},
+two=(h,i)=>`<div><h3>${h}</h3>${i}</div>`,W=['KO or TKO','Submission','Decision'],Y=['Head','Body','Legs'];
+const met=a.hist.filter(h=>F[h[1]]===b),co=[...new Set(a.hist.map(h=>h[1]))].filter(i=>b.hist.some(h=>h[1]===i)),line=(f,i)=>f.hist.filter(h=>h[1]===i).map(h=>`${h[2]} ${esc(M.methods[h[3]])}, ${h[0].slice(0,4)}`).join('<br>'),few=[a,b].filter(f=>f.c[0]<30).map(f=>f.name);
+const RF=f=>f.hist.slice(0,6).map(h=>`<div class="res"><b class="${esc(h[2])}">${esc(h[2])}</b><span>${esc(F[h[1]].name)}<br><span class="dim sm">${esc(M.methods[h[3]])}, round ${esc(h[4])}${h[5]?', title fight':''}</span></span><span class="dim sm">${dt(h[0])}</span></div>`).join('');
+$('cmp').innerHTML=`<div class="sides"><h3 class="rt">${esc(a.name)}</h3><h3 class="bt">${esc(b.name)}</h3></div><p style="margin-top:14px"><b>${esc(last(a))} leads ${la}</b> and <b>${esc(last(b))} leads ${lb}</b> of the measured stats.${few.length?' '+esc(few.join(' and '))+(few.length>1?' have':' has')+' under 30 minutes of recorded cage time, so averages can be misleading.':''}</p>`+G.map(([n,r])=>`<h3 class="grp">${n}</h3>${r.join('')}`).join('')
++`<div class="two" style="margin-top:44px">${two('Where their strikes land',stk(a,'ra',A.slice(15),Y)+stk(b,'bl',B.slice(15),Y))}${two('How they win',stk(a,'ra',a.by.slice(0,3),W)+stk(b,'bl',b.by.slice(0,3),W))}${two('How they lose',stk(a,'ra',a.by.slice(3),W)+stk(b,'bl',b.by.slice(3),W))}${two('Common opponents',(met.length?`<p style="margin:10px 0"><b>They have already fought.</b> ${met.map(h=>`${h[2]==='W'?esc(last(a))+' won':h[2]==='L'?esc(last(b))+' won':h[2]==='D'?'Draw':'No contest'}, ${esc(M.methods[h[3]])}, ${dt(h[0])}`).join('; ')}.</p>`:'')+(co.length?`<table><thead><tr><th>Opponent</th><th>${esc(last(a))}</th><th>${esc(last(b))}</th></tr></thead><tbody>${co.map(i=>`<tr><td><b>${esc(F[i].name)}</b></td><td>${line(a,i)}</td><td>${line(b,i)}</td></tr>`).join('')}</tbody></table>`:'<p class="dim" style="margin-top:10px">No UFC opponents in common.</p>'))}${two(`${esc(last(a))}'s recent fights`,RF(a))}${two(`${esc(last(b))}'s recent fights`,RF(b))}</div>`}
+// ---- choosing
+const mark=f=>f===S.a?' A':f===S.b?' B':'',nFights=f=>f.hist.length,
+card=(f,sub,n,ch)=>`<button class="card${n==null?' nn':''}${ch?' champ':''}${mark(f)}" data-id="${esc(f.id)}">${n==null?'':`<span class="n">${n}</span>`}<span><b>${esc(f.name)}</b><small>${sub}</small></span></button>`;
+function corners(){for(const e of $('cor').querySelectorAll('button')){const c=e.dataset.c;e.textContent=(c==='a'?'Red: ':'Blue: ')+S[c].name;e.setAttribute('aria-pressed',U.c===c)}
+for(const e of document.querySelectorAll('.card')){e.classList.toggle('A',e.dataset.id===S.a.id);e.classList.toggle('B',e.dataset.id===S.b.id)}}
+const DV=()=>[...M.divs.slice(1).map(d=>'m|'+d),...M.divs.slice(0,4).map(d=>'w|'+d)],dn=k=>k?(k[0]==='w'?"Women's ":'')+k.slice(2):'All divisions';
+function mainList(){const okd=k=>U.c==='a'||k[0]===(S.a.fem?'w':'m')&&S.a.ds.includes(k.slice(2)),elig=f=>U.c==='a'||f!==S.a&&shares(f,S.a),al=[...DV(),'m|Open weight'].filter(okd);if(U.d&&!al.includes(U.d))U.d=al.length===1?al[0]:'';const ks=U.d?[U.d]:DV().filter(okd);
+$('divs').innerHTML=[...(al.length>1?['']:[]),...al].map(k=>`<button data-d="${k}" aria-pressed="${k===U.d}">${k==='m|Open weight'?'Early open weight':dn(k)}</button>`).join('');
+const cur=k=>F.filter(f=>f.fem===(k[0]==='w')).flatMap(f=>(f.rk||[]).filter(r=>r[0]===k.slice(2)).map(r=>[f,r[1]])).sort((p,q)=>p[1]-q[1]);
+$('who').textContent=U.c==='a'?'Pick the red corner first. The blue corner then shows only opponents from the same weight classes.':`Opponents for ${S.a.name}: only fighters who have competed at ${S.a.ds.map(d=>d.toLowerCase()).join(' or ')}.`;
+$('cur').innerHTML=ks.map(k=>{const L=cur(k).filter(([f])=>elig(f));return L.length?(U.d?'':`<h3 style="margin-top:20px">${dn(k)}</h3>`)+`<div class="cards">${L.map(([f,n])=>card(f,(n?'':'Champion, ')+rec(f)+' in the UFC',n||'C',!n)).join('')}</div>`:U.d?'<p style="margin:14px 0 40px">The UFC does not currently rank this division.</p>':''}).join('');
+const L=F.filter(f=>f.tb&&!f.rk&&elig(f)&&(!U.d||f.fem===(U.d[0]==='w')&&f.tb.some(t=>t[2]===U.d.slice(2)))).sort((p,q)=>q.tb.filter(t=>t[1]==='W').length-p.tb.filter(t=>t[1]==='W').length||q.peak-p.peak);
+$('all').innerHTML=L.length?`<div class="cards">${L.map(f=>{const y=f.tb.map(t=>t[0]),lo=Math.min(...y),hi=Math.max(...y);return card(f,`${tf(f)} in title fights, ${lo===hi?lo:lo+' to '+hi}`)}).join('')}</div>`:'<p style="margin:14px 0">No one else to show here.</p>'}
+const FI=['q','div','act','era','st','min','win','ttl','sort'];
+function search(){const v=U.f=Object.fromEntries(FI.map(k=>[k,$('f-'+k).value])),t=fold(v.q.trim()).split(/\s+/).filter(Boolean),[lo,hi]=v.era?v.era.split('-').map(Number):[];
+const L=F.filter(f=>(U.c==='a'||f!==S.a&&shares(f,S.a))&&t.every(w=>f.k.includes(w))&&(!v.div||f.fem===(v.div[0]==='w')&&(f.ds.includes(v.div.slice(2))||v.div.slice(2)==='Open weight'&&!f.ds.length))&&(v.act===''||act(f)===(v.act==='1'))&&(!lo||f.hist.some(h=>{const y=+h[0].slice(0,4);return y>=lo&&y<=hi}))&&(!v.st||f.f.st===v.st)&&nFights(f)>=+v.min&&(v.win===''||f.by[v.win]>0&&f.by[v.win]===Math.max(...f.by.slice(0,3)))&&(!v.ttl||f.tb&&(v.ttl==='1'||f.tb.some(x=>x[1]==='W'))));
+const sc=f=>t.length&&(f.k.startsWith(t[0])||f.k.includes(' '+t[0]))?1:0,by_={elo:(p,q)=>q.f.elo-p.f.elo,name:(p,q)=>p.name.localeCompare(q.name),wins:(p,q)=>q.rec[0]-p.rec[0],fights:(p,q)=>nFights(q)-nFights(p),recent:(p,q)=>q.last<p.last?-1:q.last>p.last?1:0}[v.sort];L.sort((p,q)=>sc(q)-sc(p)||by_(p,q));
+$('cnt').textContent=L.length?`${L.length.toLocaleString('en-US')} fighter${L.length===1?'':'s'}`:'No fighters match. Try removing a filter.';$('res').innerHTML=L.slice(0,U.n).map(f=>{const p=+f.hist[f.hist.length-1][0].slice(0,4),q=+f.last.slice(0,4);return card(f,`${esc(dv(f))}, ${rec(f)}<br>${p===q?p:p+' to '+q}`)}).join('');$('more').hidden=L.length<=U.n}
+function tab(t){U.t=t;for(const e of $('tabs').querySelectorAll('button')){const o=e.dataset.t===t;e.setAttribute('aria-selected',o);e.tabIndex=o?0:-1;$('v-'+e.dataset.t).hidden=!o}}
+function sub(x){U.s=x;for(const k of['main','adv']){$('s-'+k).setAttribute('aria-selected',k===x);$('s-'+k).tabIndex=k===x?0:-1;$('p-'+k).hidden=k!==x}}
+const toTabs=()=>{const y=$('v-'+U.t).offsetTop-$('tabs').offsetHeight;if(scrollY>y)scrollTo(0,y)};
+function choose(f){const c=U.c,o=c==='a'?'b':'a',was=S[o];if(f===S[c])return;set(c,f);$('note').textContent=S[o]!==was?`${S[o].name} is now in the ${o==='a'?'red':'blue'} corner, because ${was.name} never fought in ${f.name}'s weight classes.`:`${f.name} is in the ${c==='a'?'red':'blue'} corner.`;if(c==='a'){U.c='b';lists();toTabs()}corners()}
+const lists=()=>{mainList();search()};
+const key=()=>`${S.a.id}-vs-${S.b.id}`;
+function set(c,f,quiet){const o=c==='a'?'b':'a';if(S[o]&&S[o].id===f.id)S[o]=S[c];S[c]=f;if(!S[o]||!shares(S[o],f)||S[o].id===f.id){const ok=x=>x.id!==f.id&&shares(x,f);S[o]=top(f.div,f.fem).find(ok)||F.filter(ok).sort((p,q)=>q.f.elo-p.f.elo)[0]};draw();if(!quiet)try{history.replaceState(null,'','#'+key())}catch{}}
+const top=(d,fem)=>F.filter(f=>f.div===d&&f.fem===fem&&act(f)).sort((p,q)=>q.f.elo-p.f.elo);
+function rank(){const[g,d]=$('div').value.split('|'),T=top(d,g==='w').slice(0,15);$('rank').innerHTML='<thead><tr><th></th><th>Fighter</th><th>Rating</th><th>UFC record</th><th class="x">Last fight</th><th></th></tr></thead><tbody>'+T.map((f,i)=>`<tr><td>${i+1}</td><td><b>${esc(f.name)}</b></td><td>${Math.round(f.f.elo)}</td><td>${rec(f)}</td><td class="x">${dt(f.last)}</td><td><button class="go r" data-c="a" data-id="${esc(f.id)}" aria-label="Put ${esc(f.name)} in the red corner">Red</button><button class="go b" data-c="b" data-id="${esc(f.id)}" aria-label="Put ${esc(f.name)} in the blue corner">Blue</button></td></tr>`).join('')+'</tbody>'}
+function hash(){const m=location.hash.slice(1).split('-vs-'),a=by[m[0]],b=by[m[1]];if(a&&b&&a!==b&&shares(a,b)){S.a=a;S.b=b;return true}}
+async function load(){const r=await fetch('fighters.json');if(!r.ok)throw Error(r.status);if(!r.body)return r.json();const R=r.body.getReader(),c=[];let n=0;for(;;){const{done,value}=await R.read();if(done)break;c.push(value);n+=value.length;$('load').textContent=`Loading fighter stats, ${(n/1e6).toFixed(1)} MB`}return JSON.parse(await new Blob(c).text())}
+async function start(sv){sv=sv||{};try{[M,F]=await Promise.all([fetch('model.json').then(r=>r.json()),load()])}catch(e){$('load').textContent='Could not load the fighter stats. Refresh to try again.';return}
+$('load').hidden=true;for(const f of F){f.id=f.id.replace(/[^a-zA-Z0-9]/g,'');f.k=fold(f.name);by[f.id]=f}
+for(const[x,y,p,p5]of M.chk){const t=D(M.asof),a=feats(by[x],0,t),b=feats(by[y],0,t),v=win(a,b),q=sig(lo(v)+shift(lo(v),cond(a,b),finl(a,b,4,false)));if(Math.abs(v-p)>.004||Math.abs(q-p5)>.004)console.error('model parity',v,p,q,p5)}
+const men=M.divs.filter(d=>d!=='Strawweight'),wom=M.divs.slice(0,3),o=(g,d)=>`<option value="${g}|${d}">${g==='w'?"Women's ":''}${d}</option>`;$('div').innerHTML=men.map(d=>o('m',d)).join('')+wom.map(d=>o('w',d)).join('');$('div').value='m|Lightweight';rank();
+const C=[...men.slice().reverse().map(d=>[d,false]),...wom.map(d=>[d,true])].map(([d,g])=>top(d,g)).filter(t=>t.length>1);
+const n=s=>F.filter(f=>f.k===s).sort((p,q)=>q.f.elo-p.f.elo)[0],dream=[['khabib nurmagomedov','islam makhachev'],['jon jones','alex pereira'],['georges st-pierre','kamaru usman']].map(p=>p.map(n)).filter(p=>p[0]&&p[1]&&shares(p[0],p[1]));
+const Q=[...dream.map(p=>[...p,1]),...C.map(t=>[t[0],t[1],0])];$('chips').innerHTML=Q.map((q,i)=>`<button data-i="${i}">${esc(last(q[0]))} vs ${esc(last(q[1]))}</button>`).join('');
+$('chips').onclick=e=>{const q=Q[e.target.dataset.i];if(q){S.a=q[0];S.b=q[1];S.old=q[2];set('a',q[0]);lists()}};
+if(sv.a&&by[sv.a]&&by[sv.b]&&shares(by[sv.a],by[sv.b])){S={a:by[sv.a],b:by[sv.b],five:sv.five,old:sv.old}}else if(!hash()){const t=top('Lightweight',false);S.a=t[0];S.b=t[1]}
+Object.assign(U,sv.u||{});if(!sv.u)U.d=(S.a.fem?'w|':'m|')+S.a.div;
+$('f-div').innerHTML=['',...DV(),'m|Open weight'].map(k=>`<option value="${k}">${k==='m|Open weight'?'Early open weight':k?dn(k):'Any division'}</option>`).join('');for(const k of FI)if(U.f[k]!=null)$('f-'+k).value=U.f[k];
+$('curt').textContent=`Champion and top 15 from the official UFC rankings, updated ${D(M.ranked).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}.`;
+mainList();search();tab(U.t);sub(U.s);draw();
+$('tabs').onclick=e=>{const t=e.target.dataset.t;if(t){tab(t);toTabs()}};document.querySelector('.sub').onclick=e=>{if(e.target.dataset.s)sub(e.target.dataset.s)};
+for(const l of document.querySelectorAll('[role=tablist]'))l.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){const c=[...l.children],n=c[(c.indexOf(document.activeElement)+d+c.length)%c.length];n.focus();n.click()}});
+$('cor').onclick=e=>{const c=e.target.dataset.c;if(c){U.c=c;corners();lists()}};for(const e of document.querySelectorAll('.chg'))e.onclick=()=>{U.c=e.dataset.c;tab('pick');corners();lists();$('tabs').scrollIntoView()};
+$('seep').onclick=()=>{tab('pred');$('stage').scrollIntoView()};$('divs').onclick=e=>{const d=e.target.dataset.d;if(d!=null){U.d=d;mainList();$('divs').querySelector('[aria-pressed=true]').focus({preventScroll:true})}};
+$('v-pick').addEventListener('click',e=>{const t=e.target.closest('.card');if(t)choose(by[t.dataset.id])});
+$('form').onsubmit=e=>e.preventDefault();$('form').addEventListener('input',()=>{U.n=60;search()});$('form').addEventListener('reset',()=>setTimeout(()=>{U.n=60;search()}));$('more').onclick=()=>{U.n+=60;search()};
+$('swap').onclick=()=>{[S.a,S.b]=[S.b,S.a];set('a',S.a);lists()};for(const[i,k]of[[0,'v-a'],[1,'v-b']])$(k).oninput=e=>{U.v[i]=e.target.value;draw()};$('rounds').onclick=e=>{if(e.target.dataset.v){S.five=+e.target.dataset.v;draw()}};$('when').onclick=e=>{if(e.target.dataset.v){S.old=+e.target.dataset.v;draw()}};
+$('div').onchange=rank;$('rank').onclick=e=>{const t=e.target.closest('.go');if(t){set(t.dataset.c,by[t.dataset.id]);lists();$('stage').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}};
+addEventListener('hashchange',()=>hash()&&draw());
+const T=M.test;$('acc').textContent=pc(T.acc);$('acct').textContent=`of winners picked correctly across ${T.n.toLocaleString('en-US')} fights since January 2024. Fights are hard to call, and a coin flip gets 50%.`;
+$('base').innerHTML=[['Pick the better UFC win rate, when they differ',T.wr],['Always pick the younger fighter',T.young],['Picks how the fight ends, given the winner',T.methAcc],['Always guess decision',T.methBase]].map(([k,v])=>`<div><dt>${k}</dt><dd>${pc(v)}</dd></div>`).join('');
+$('cal').innerHTML=M.cal.map(([l,h,n,p,w])=>`<div class="cal"><span>${h>=1?'Over '+pc(l):Math.round(l*100)+' to '+pc(h)}</span><div><i style="width:${w*100}%"></i><s style="left:calc(${p*100}% - 2px)"></s></div><span><b>${pc(w)}</b> <span class="dim sm">${n} fights</span></span></div>`).join('');
+const V=M.vegas;$('vt1').textContent=`Across ${V.n.toLocaleString('en-US')} fights since January 2024 with betting lines, the model and the closing line chose the same winner ${pc(V.same)} of the time. Vegas is still the better judge: when they disagreed, it was right ${pc(1-V.disModel)} of the time. The widest gaps are usually newcomers with few or no UFC fights.`;
+$('vb').innerHTML=[['Model',V.model,'r'],['Opening line',V.open,'k'],['Closing line',V.close,'k']].map(([n,v,c])=>`<div class="bar ${c}"><span>${n}</span><i style="width:${v*100}%"></i><b>${pc(v)}</b></div>`).join('');
+$('vd').innerHTML=[['Right when model and Vegas agree',pc(V.agreeAcc)],['Average gap between them',Math.round(V.gap*100)+' points'],['Within 10 points of Vegas',pc(V.w10)+' of fights']].map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+$('vr').innerHTML='<thead><tr><th>Fight</th><th>Model</th><th>Vegas</th></tr></thead><tbody>'+M.recent.slice(0,10).map(([d,a,b,p,q,y])=>{const L=n=>esc(n.split(' ').slice(1).join(' ')||n),c=v=>{const t=`${L(v>=.5?a:b)} ${pc(Math.max(v,1-v))}`;return(v>=.5)===(y===1)?`<b>${t}</b>`:`<span class="dim">${t}</span>`};return`<tr><td>${L(a)} vs ${L(b)}<br><span class="dim sm">${L(y?a:b)} won, ${dt(d)}</span></td><td>${c(p)}</td><td>${c(q)}</td></tr>`}).join('')+'</tbody>';
+$('src').textContent=`Stats from ufcstats.com via the open scrape_ufc_stats dataset: ${M.nFights.toLocaleString('en-US')} fights through ${M.event} (${D(M.asof).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}). Betting lines are from BestFightOdds via N. Bair, UFC Data (2026), CC BY 4.0, through ${D(M.oddsThrough).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}. New results are not added automatically.`;
+window.claude?.hot?.snapshot?.(()=>({a:S.a.id,b:S.b.id,five:S.five,old:S.old,u:U}))}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script></body></html>
